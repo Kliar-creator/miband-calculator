@@ -1,0 +1,6 @@
+const e = require('@aiot-toolkit/emulator')
+console.log('IVvdArchType:', JSON.stringify(e.IVvdArchType, null, 1))
+console.log('VelaImageType:', JSON.stringify(e.VelaImageType, null, 1))
+console.log('isMiwear(watch-5.0):', e.isMiwearImageType('vela-watch-5.0'))
+const m = new e.VvdManager({ sdkHome: e.defaultSDKHome })
+console.log('manager methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(m)).join(', '))

@@ -1,0 +1,189 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi Calc — тесты ядра</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 28px 20px 60px;
+    background: #0a0a0d; color: #e7e7ee;
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .01em; }
+  .sub { color: #7b7b88; font-size: 12px; margin-bottom: 18px; }
+  .summary {
+    display: inline-flex; gap: 10px; align-items: baseline;
+    padding: 8px 14px; border-radius: 10px; margin-bottom: 18px;
+    background: #14141a; border: 1px solid #22222c; font-variant-numeric: tabular-nums;
+  }
+  .summary b { font-size: 20px; }
+  .summary.is-ok b { color: #7ee08a; }
+  .summary.is-bad b { color: #ff6b5e; }
+  table { border-collapse: collapse; width: 100%; max-width: 720px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #191922; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #6a6a78; font-weight: 600; }
+  td.mono, th.mono { font-family: Consolas, ui-monospace, monospace; font-size: 13px; }
+  tr.pass td.status { color: #7ee08a; }
+  tr.fail td.status { color: #ff6b5e; }
+  tr.fail { background: rgba(255, 90, 80, .06); }
+  td.status { width: 34px; font-size: 15px; }
+  .err { color: #ff9a8f; }
+</style>
+</head>
+<body>
+  <h1>Тесты вычислительного ядра</h1>
+  <div class="sub">assets/calc.js — парсер, проценты, скобки, дроби, форматирование</div>
+  <div class="summary" id="summary"><b id="passed">0</b><span>из</span><b id="total">0</b><span>пройдено</span></div>
+  <table>
+    <thead>
+      <tr><th></th><th>Выражение</th><th>Ожидание</th><th>Получено</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script src="assets/calc.js"></script>
+  <script>
+    var cases = [
+      ['1+1', '2'],
+      ['7−4', '3'],
+      ['6×7', '42'],
+      ['10÷4', '2.5'],
+      ['0.1+0.2', '0.3'],
+      ['0.1+0.7', '0.8'],
+      ['2+3×4', '14'],
+      ['(2+3)×4', '20'],
+      ['2×(3+4)', '14'],
+      ['-5+2', '-3'],
+      ['5×-3', '-15'],
+      ['-(-4)', '4'],
+      ['50%', '0.5'],
+      ['200+10%', '220'],
+      ['200-10%', '180'],
+      ['200×10%', '20'],
+      ['5%+5', '5.05'],
+      ['1÷3', '0.333333333333'],
+      ['2÷3×3', '2'],
+      ['1234567', '1\u2009234\u2009567'],
+      ['1234567.5', '1\u2009234\u2009567.5'],
+      ['-1234', '-1\u2009234'],
+      ['0×999', '0'],
+      ['0.0000001', '0.0000001'],
+      ['1000000000000', '1e+12'],
+      ['3.14159265358979', '3.14159265359'],
+      ['(1+2)×(3+4)', '21'],
+      ['2×(3+4', '14', { autoClose: true }],
+      ['1÷0', null, 'div0'],
+      ['2++', null, 'syntax'],
+      ['', null, 'empty'],
+      ['2(3)', null, 'syntax'],
+
+      ['1 1/2', '1.5'],
+      ['1 1/2 + 1 1/2', '3'],
+      ['2 1/4 × 2', '4.5'],
+      ['-1 1/2', '-1.5'],
+      ['3/4 + 1/4', '1'],
+      ['1 1/2 + 1/3', '1.83333333333'],
+      ['2 1/2 - 1/4', '2.25'],
+      ['-1 1/2 × 2', '-3'],
+      ['1 1/', null, 'syntax'],
+      ['1 1', null, 'syntax'],
+      ['1 1/2 3', null, 'syntax'],
+
+      ['frac:0.75', '3/4'],
+      ['frac:1.5', '1 1/2'],
+      ['frac:-1.5', '-1 1/2'],
+      ['frac:0.333333333333', '1/3'],
+      ['frac:0.1', '1/10'],
+      ['frac:0.2', '1/5'],
+      ['frac:1.25', '1 1/4'],
+      ['frac:-0.75', '-3/4'],
+      ['frac:-2.5', '-2 1/2'],
+      ['frac:2', '2'],
+      ['frac:0', '0'],
+      ['frac:3.14159265359', 'null'],
+
+      ['parts:3', '1|3|0|1'],
+      ['parts:2.5', '1|2|1|2'],
+      ['parts:-0.75', '-1|0|3|4']
+    ];
+
+    var rows = document.getElementById('rows');
+    var passed = 0;
+
+    function evaluateCase(item) {
+      var expr = item[0];
+      var expected = item[1];
+      var extra = item[2];
+
+      if (expr.indexOf('frac:') === 0) {
+        var text = MiCalc.fractionText(Number(expr.slice(5)));
+        return {
+          ok: text === (expected === 'null' ? null : expected),
+          got: text === null ? 'null' : text
+        };
+      }
+
+      if (expr.indexOf('parts:') === 0) {
+        var p = MiCalc.fractionParts(Number(expr.slice(6)));
+        var pgot = p ? p.sign + '|' + p.whole + '|' + p.num + '|' + p.den : 'null';
+        return { ok: pgot === expected, got: pgot };
+      }
+
+      if (typeof extra === 'string') {
+        var ev = MiCalc.evaluate(expr, { autoClose: true });
+        return {
+          ok: !ev.ok && ev.error === extra,
+          got: ev.ok ? ev.display : ev.error
+        };
+      }
+
+      var opts = extra || { autoClose: true };
+      var result = MiCalc.evaluate(expr, opts);
+      return {
+        ok: result.ok && result.display === expected,
+        got: result.ok ? result.display : result.error
+      };
+    }
+
+    cases.forEach(function (item) {
+      var outcome = evaluateCase(item);
+      if (outcome.ok) passed++;
+
+      var tr = document.createElement('tr');
+      tr.className = outcome.ok ? 'pass' : 'fail';
+
+      var status = document.createElement('td');
+      status.className = 'status';
+      status.textContent = outcome.ok ? '✓' : '✕';
+
+      var expr = document.createElement('td');
+      expr.className = 'mono';
+      expr.textContent = item[0] || '(пусто)';
+
+      var expected = document.createElement('td');
+      expected.className = 'mono';
+      expected.textContent = item[1] === null ? 'ошибка: ' + item[2] : item[1];
+
+      var got = document.createElement('td');
+      got.className = 'mono';
+      got.textContent = outcome.got;
+      if (!outcome.ok) got.classList.add('err');
+
+      tr.appendChild(status);
+      tr.appendChild(expr);
+      tr.appendChild(expected);
+      tr.appendChild(got);
+      rows.appendChild(tr);
+    });
+
+    document.getElementById('passed').textContent = passed;
+    document.getElementById('total').textContent = cases.length;
+
+    var summary = document.getElementById('summary');
+    summary.classList.add(passed === cases.length ? 'is-ok' : 'is-bad');
+    document.title = (passed === cases.length ? '✓ ' : '✕ ') + passed + '/' + cases.length + ' — Mi Calc';
+  </script>
+</body>
+</html>

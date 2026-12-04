@@ -1,0 +1,15 @@
+{
+  "name": "micalc-band9",
+  "version": "1.0.0",
+  "description": "Калькулятор с дробями для Xiaomi Smart Band 9 (VelaJS)",
+  "private": true,
+  "scripts": {
+    "start": "aiot start --watch",
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "@aiot-toolkit/jsc": "^1.0.3",
+    "aiot-toolkit": "^2.0.5"
+  }
+}

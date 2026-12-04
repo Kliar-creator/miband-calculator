@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Калькулятор — Xiaomi Smart Band 9</title>
+  <meta name="description" content="Калькулятор в стиле Xiaomi Smart Band 9: 192 × 490, история вычислений, проценты и работа с клавиатуры.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mi Calc">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+  <div class="device-wrap" id="deviceWrap">
+    <div class="device">
+      <div class="screen" id="screen">
+
+        <div class="statusbar">
+          <span id="clock">--:--</span>
+          <span class="statusbar__battery">
+            <span class="battery"><span class="battery__fill" id="batteryFill"></span></span>
+            <span class="battery__label" id="batteryLabel"></span>
+          </span>
+        </div>
+
+        <header class="appbar">
+          <span class="appbar__title">Калькулятор</span>
+          <div class="appbar__actions">
+            <button class="iconbtn" type="button" id="historyBtn" aria-label="История вычислений" aria-expanded="false" aria-controls="history">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.6 8a5.4 5.4 0 1 1 1.6 3.8"/>
+                <path d="M2.4 4.2v3.6h3.6"/>
+                <path d="M8 5.2V8l1.9 1.1"/>
+              </svg>
+            </button>
+            <button class="iconbtn" type="button" id="backspaceBtn" aria-label="Удалить символ">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6.2 3h6.1A1.7 1.7 0 0 1 14 4.7v6.6a1.7 1.7 0 0 1-1.7 1.7H6.2L2 8z"/>
+                <path d="m8.7 6.3 3.1 3.4M11.8 6.3 8.7 9.7"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <section class="display" id="display" role="group" aria-label="Дисплей калькулятора" title="Нажмите, чтобы скопировать результат">
+          <div class="display__expr" id="expr"></div>
+          <div class="display__result" id="result" aria-live="polite">
+            <span class="sr-only" id="resultA11y">0</span>
+            <span class="result-visual" id="resultVisual" aria-hidden="true">0</span>
+          </div>
+        </section>
+
+        <div class="fractionbar">
+          <button class="fchip fchip--toggle" type="button" id="fracToggle" aria-pressed="false" title="Показывать результат обыкновенной дробью (F)">
+            <span class="fchip__icon" aria-hidden="true">½</span>
+            <span class="fchip__label">Дробь</span>
+          </button>
+          <button class="fchip fchip--key" type="button" id="fracBtn" aria-label="Дробная черта" title="Дробь: числитель, a/b, знаменатель">
+            <span class="fchip__label">a/b</span>
+          </button>
+          <button class="fchip fchip--key" type="button" id="mixedBtn" aria-label="Смешанное число" title="Смешанное число: 1 1/2">
+            <span class="fchip__label">1 1/2</span>
+          </button>
+        </div>
+
+        <div class="keypad" id="keypad">
+          <button class="key key--fn" type="button" data-action="clear" id="clearBtn" aria-label="Очистить">AC</button>
+          <button class="key key--fn" type="button" data-action="paren" aria-label="Скобки">( )</button>
+          <button class="key key--fn" type="button" data-action="percent" aria-label="Процент">%</button>
+          <button class="key key--op" type="button" data-action="op" data-value="÷" aria-label="Разделить">÷</button>
+
+          <button class="key" type="button" data-action="digit" data-value="7">7</button>
+          <button class="key" type="button" data-action="digit" data-value="8">8</button>
+          <button class="key" type="button" data-action="digit" data-value="9">9</button>
+          <button class="key key--op" type="button" data-action="op" data-value="×" aria-label="Умножить">×</button>
+
+          <button class="key" type="button" data-action="digit" data-value="4">4</button>
+          <button class="key" type="button" data-action="digit" data-value="5">5</button>
+          <button class="key" type="button" data-action="digit" data-value="6">6</button>
+          <button class="key key--op" type="button" data-action="op" data-value="-" aria-label="Минус">−</button>
+
+          <button class="key" type="button" data-action="digit" data-value="1">1</button>
+          <button class="key" type="button" data-action="digit" data-value="2">2</button>
+          <button class="key" type="button" data-action="digit" data-value="3">3</button>
+          <button class="key key--op" type="button" data-action="op" data-value="+" aria-label="Плюс">+</button>
+
+          <button class="key key--fn" type="button" data-action="sign" aria-label="Сменить знак">±</button>
+          <button class="key" type="button" data-action="digit" data-value="0">0</button>
+          <button class="key" type="button" data-action="dot" aria-label="Точка">.</button>
+          <button class="key key--equals" type="button" data-action="equals" aria-label="Равно">=</button>
+        </div>
+
+        <div class="history" id="history" role="dialog" aria-modal="true" aria-label="История вычислений" aria-hidden="true">
+          <div class="history__bar">
+            <span class="history__title">История</span>
+            <button class="history__clear" type="button" id="historyClear">Очистить</button>
+            <button class="iconbtn" type="button" id="historyClose" aria-label="Закрыть историю">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>
+              </svg>
+            </button>
+          </div>
+          <div class="history__list" id="historyList"></div>
+          <div class="history__empty" id="historyEmpty">Здесь появятся<br>последние вычисления</div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer class="hint" id="hint">
+    <b>Калькулятор</b> для Xiaomi Smart Band 9
+    <span class="hint__sub">Клавиатура: цифры, + − * /, %, Enter, Esc, F — дроби</span>
+    <span class="hint__actions">
+      <button class="chip" type="button" id="fsBtn">На весь экран</button>
+      <button class="chip" type="button" id="installBtn" hidden>Установить</button>
+    </span>
+  </footer>
+
+  <script src="assets/calc.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

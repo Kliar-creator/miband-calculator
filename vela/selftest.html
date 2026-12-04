@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Mi Calc — самопроверка VelaJS-порта</title>
+  <style>
+    body { font: 13px/1.5 ui-monospace, Consolas, monospace; background: #0b0b0e; color: #ddd; padding: 16px; }
+    h1 { font-size: 15px; }
+    .ok { color: #6fdc8c; }
+    .bad { color: #ff6b5e; }
+    li { margin-bottom: 2px; }
+    pre { background: #15151a; padding: 8px; border-radius: 6px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>Самопроверка порта <span id="summary">…</span></h1>
+  <ol id="list"></ol>
+  <pre id="dump"></pre>
+
+<script type="module">
+import MiCalc from './src/common/calc.js'
+
+const list = document.getElementById('list')
+let pass = 0
+let fail = 0
+
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected)
+  if (ok) pass++
+  else fail++
+  const li = document.createElement('li')
+  li.className = ok ? 'ok' : 'bad'
+  li.textContent = (ok ? '✓ ' : '✗ ') + name + (ok ? '' : ' — получили ' + JSON.stringify(actual) + ', ждали ' + JSON.stringify(expected))
+  list.appendChild(li)
+}
+
+/* --- 1. Движок как ES-модуль --- */
+check('движок: 1 1/2 + 1 1/3', MiCalc.evaluate('1 1/2+1 1/3').value, 2.83333333333)
+check('движок: 0.1+0.2', MiCalc.format(MiCalc.evaluate('0.1+0.2').value), '0.3')
+check('движок: fractionText(7/4)', MiCalc.fractionText(1.75), '1 3/4')
+
+/* --- 2. Загружаем страницу .ux и вытаскиваем <script> --- */
+const res = await fetch('src/pages/index/index.ux')
+const ux = await res.text()
+const m = /<script>([\s\S]*?)<\/script>/.exec(ux)
+if (!m) throw new Error('в .ux нет <script>')
+
+let code = m[1]
+  .split('\n')
+  .filter((line) => !/^\s*import\s/.test(line))
+  .join('\n')
+  .replace('export default', 'var PAGE =')
+
+const storageStub = { get() {}, set() {} }
+const vibratorStub = { vibrate() {} }
+const routerStub = { back() {} }
+const appStub = { terminate() {} }
+
+const factory = new Function('MiCalc', 'storage', 'vibrator', 'router', 'app', code + '\nreturn PAGE;')
+
+function makePage() {
+  const raw = factory(MiCalc, storageStub, vibratorStub, routerStub, appStub)
+  const page = Object.create(raw)
+  Object.keys(raw.private).forEach((key) => { page[key] = raw.private[key] })
+  page.hist = []
+  page.hint = null
+  page.refresh()
+  return page
+}
+
+const page = makePage()
+const snap = () => ({
+  expr: page.expr,
+  text: page.displayText,
+  frac: page.frac,
+  whole: page.fracWhole,
+  num: page.fracNum,
+  den: page.fracDen
+})
+
+/* --- 3. Сценарии --- */
+page.onToggleFraction()
+check('дроби включены', page.fraction, true)
+
+page.onDigit('3')
+page.onFractionKey()
+page.onDigit('4')
+check('предпросмотр 3/4', snap(), { expr: '3/4', text: '3/4', frac: true, whole: '', num: '3', den: '4' })
+
+page.onEquals()
+check('= 3/4', snap(), { expr: '3/4', text: '3/4', frac: true, whole: '', num: '3', den: '4' })
+
+page.onClearTap()
+check('AC сбрасывает', page.expr, '')
+check('AC → метка AC', page.clearLabel, 'AC')
+
+page.onDigit('1')
+page.onMixedKey()
+page.onDigit('1')
+page.onFractionKey()
+page.onDigit('2')
+page.onEquals()
+check('смешанное 1 1/2', snap(), { expr: '1 1/2', text: '1 1/2', frac: true, whole: '1', num: '1', den: '2' })
+
+page.onClearTap()
+page.onDigit('7')
+page.onFractionKey()
+page.onDigit('4')
+page.onEquals()
+check('неправильная 7/4 → 1 3/4', snap(), { expr: '7/4', text: '1 3/4', frac: true, whole: '1', num: '3', den: '4' })
+
+page.onSign()
+check('± после = меняет знак результата', page.expr, '-1 3/4')
+page.onSign()
+check('± обратно', page.expr, '1 3/4')
+
+page.onClearTap()
+page.onDigit('2')
+page.onOp('+')
+page.onDigit('1')
+page.onFractionKey()
+page.onDigit('2')
+page.onEquals()
+check('2 + 1/2', snap(), { expr: '2+1/2', text: '2 1/2', frac: true, whole: '2', num: '1', den: '2' })
+check('выражение с пробелами', page.exprText, '2 + 1/2')
+
+page.onSign()
+check('± у результата', page.expr, '-2 1/2')
+
+page.onClearTap()
+page.onDigit('0')
+page.onDot()
+page.onDigit('1')
+page.onOp('+')
+page.onDigit('0')
+page.onDot()
+page.onDigit('2')
+page.onEquals()
+check('0.1 + 0.2 = 3/10', snap().text, '3/10')
+
+page.onToggleFraction()
+check('десятичный режим 0.3', page.displayText, '0.3')
+check('десятичный режим: не дробь', page.frac, false)
+
+page.onClearTap()
+page.onDigit('1')
+page.onFractionKey()
+page.onDigit('0')
+page.onEquals()
+check('деление на ноль', page.displayText, 'Деление на 0')
+check('класс ошибки', page.resultClass, 'rerr')
+
+page.onClearTap()
+page.onToggleFraction()
+check('режим дробей снова включён', page.fraction, true)
+
+/* длинное число */
+page.onClearTap()
+'1234567'.split('').forEach((d) => page.onDigit(d))
+page.onEquals()
+check('длинное число целиком', page.displayText, '1\u00a0234\u00a0567')
+check('в результате нет узкого пробела (шрифт часов его не знает)', page.displayText.indexOf('\u2009') === -1, true)
+check('длинное число уменьшает шрифт', page.resultSize < 38, true)
+
+/* длинная дробь */
+page.onClearTap()
+;['1', '2', '3', '4'].forEach((d) => page.onDigit(d))
+page.onMixedKey()
+;['5', '6', '7'].forEach((d) => page.onDigit(d))
+page.onFractionKey()
+;['1', '0', '0', '0'].forEach((d) => page.onDigit(d))
+page.onEquals()
+check('1234 567/1000', [page.displayText, page.fracWhole, page.fracNum, page.fracDen], ['1234 567/1000', '1234', '567', '1000'])
+check('полоса дроби не шире дисплея', page.fracBarW <= 100, true)
+
+/* подсказки */
+page.onClearTap()
+page.onFractionKey()
+check('a/b без числителя → подсказка', page.exprText, 'Сначала числитель')
+check('выражение не изменилось', page.expr, '')
+
+page.onDigit('5')
+check('подсказка гаснет при вводе', page.exprText, '5')
+
+page.onClearTap()
+page.onMixedKey()
+check('1 1/2 без целой части → подсказка', page.exprText, 'Сначала целое число')
+
+/* история */
+check('история записана', page.hist.length > 0, true)
+check('в истории есть 2 1/2', page.histRows.some((r) => r.res === '= 2 1/2'), true)
+check('у записей уникальные id', new Set(page.histRows.map((r) => r.id)).size, page.histRows.length)
+
+page.onHistoryPick(0)
+check('выбор из истории закрывает панель', page.historyOpen, false)
+
+/* служебные поля страницы */
+const missing = ['clock', 'exprText', 'displayText', 'resultSize', 'frac', 'histRows', 'clearLabel', 'mixedIdle']
+  .filter((key) => page[key] === undefined)
+check('все поля private на месте', missing, [])
+
+document.getElementById('summary').textContent = (fail ? '✗ ' : '✓ ') + pass + '/' + (pass + fail)
+document.title = (fail ? '✗ ' : '✓ ') + pass + '/' + (pass + fail) + ' — Vela port'
+document.getElementById('dump').textContent = JSON.stringify(page.histRows.slice(0, 3), null, 2)
+</script>
+</body>
+</html>

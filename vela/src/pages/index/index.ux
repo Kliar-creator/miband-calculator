@@ -1,0 +1,1392 @@
+<template>
+  <div class="page" onswipe="onSwipe">
+
+    <!-- Шапка: часы по центру, кнопки строкой ниже (углы экрана скруглены) -->
+    <div class="topbar">
+      <text class="clock">{{clock}}</text>
+    </div>
+
+    <div class="toolbar">
+      <div class="iconbtn" onclick="onHistoryOpen">
+        <div class="iclock">
+          <div class="iclh"></div>
+          <div class="iclm"></div>
+        </div>
+      </div>
+      <div class="iconbtn" onclick="onBackspace">
+        <text class="iconglyph">←</text>
+      </div>
+    </div>
+
+    <!-- Дисплей -->
+    <div class="display">
+      <div class="exprrow">
+        <text class="expr">{{exprText}}</text>
+      </div>
+      <div class="resarea">
+        <div class="frac" if="{{frac}}">
+          <text class="fwhole" if="{{fracWhole}}" style="font-size: {{fracWholeSize}}px;">{{fracWhole}}</text>
+          <div class="fstack">
+            <text class="fsmall" style="font-size: {{fracSmall}}px;">{{fracNum}}</text>
+            <div class="fbar" style="width: {{fracBarW}}px;"></div>
+            <text class="fsmall" style="font-size: {{fracSmall}}px;">{{fracDen}}</text>
+          </div>
+        </div>
+        <text class="rnum {{resultClass}}" else style="font-size: {{resultSize}}px;">{{displayText}}</text>
+      </div>
+    </div>
+
+    <!-- Дроби: режим, черта, смешанное число -->
+    <div class="chipbar">
+      <div class="chip chipmode {{chipModeClass}}" onclick="onToggleFraction">
+        <text class="chiptxt {{chipTxtClass}}">½ Дробь</text>
+      </div>
+      <div class="chip chipkey" onclick="onFractionKey">
+        <text class="chiptxt">a/b</text>
+      </div>
+      <div class="chip chipkey {{chipMixedClass}}" onclick="onMixedKey">
+        <text class="chiptxt">1 1/2</text>
+      </div>
+    </div>
+
+    <!-- Клавиатура -->
+    <div class="keypad">
+
+      <div class="krow">
+        <div class="key keyfn" onclick="onClearTap">
+          <text class="klbl klblfn">{{clearLabel}}</text>
+        </div>
+        <div class="key keyfn" onclick="onParen">
+          <text class="klbl klblfn">( )</text>
+        </div>
+        <div class="key keyfn" onclick="onPercent">
+          <text class="klbl klblfn">%</text>
+        </div>
+        <div class="key keyop" onclick="onOp('÷')">
+          <text class="klbl klblop">÷</text>
+        </div>
+      </div>
+
+      <div class="krow">
+        <div class="key" onclick="onDigit('7')"><text class="klbl">7</text></div>
+        <div class="key" onclick="onDigit('8')"><text class="klbl">8</text></div>
+        <div class="key" onclick="onDigit('9')"><text class="klbl">9</text></div>
+        <div class="key keyop" onclick="onOp('×')"><text class="klbl klblop">×</text></div>
+      </div>
+
+      <div class="krow">
+        <div class="key" onclick="onDigit('4')"><text class="klbl">4</text></div>
+        <div class="key" onclick="onDigit('5')"><text class="klbl">5</text></div>
+        <div class="key" onclick="onDigit('6')"><text class="klbl">6</text></div>
+        <div class="key keyop" onclick="onOp('-')"><text class="klbl klblop">−</text></div>
+      </div>
+
+      <div class="krow">
+        <div class="key" onclick="onDigit('1')"><text class="klbl">1</text></div>
+        <div class="key" onclick="onDigit('2')"><text class="klbl">2</text></div>
+        <div class="key" onclick="onDigit('3')"><text class="klbl">3</text></div>
+        <div class="key keyop" onclick="onOp('+')"><text class="klbl klblop">+</text></div>
+      </div>
+
+      <div class="krow">
+        <div class="key keyfn" onclick="onSign"><text class="klbl klblfn">±</text></div>
+        <div class="key" onclick="onDigit('0')"><text class="klbl">0</text></div>
+        <div class="key" onclick="onDot"><text class="klbl">.</text></div>
+        <div class="key keyeq" onclick="onEquals"><text class="klbl klbleq">=</text></div>
+      </div>
+
+    </div>
+
+    <!-- История -->
+    <div class="histpanel" if="{{historyOpen}}">
+      <div class="hbar">
+        <text class="htitle">История</text>
+        <text class="hclear" onclick="onHistoryClear">Очистить</text>
+        <text class="hclose" onclick="onHistoryClose">✕</text>
+      </div>
+
+      <scroll class="hscroll" scroll-y="true">
+        <div class="hlist">
+          <div class="hrow" for="{{histRows}}" tid="id" onclick="onHistoryPick($idx)">
+            <text class="hexpr">{{$item.expr}}</text>
+            <text class="hres">{{$item.res}}</text>
+          </div>
+        </div>
+      </scroll>
+
+      <text class="hempty" if="{{histEmpty}}">Здесь появятся последние вычисления</text>
+    </div>
+
+  </div>
+</template>
+
+<script>
+import MiCalc from '../../common/calc.js'
+import storage from '@system.storage'
+import vibrator from '@system.vibrator'
+import router from '@system.router'
+import app from '@system.app'
+
+var HISTORY_KEY = 'micalc.history.v1'
+var MODE_KEY = 'micalc.fraction.v1'
+var MAX_HISTORY = 30
+var MAX_EXPR = 64
+
+var RESULT_WIDTH = 164
+var RESULT_BASE = 40
+var RESULT_MIN = 14
+
+export default {
+  private: {
+    // часы
+    clock: '--:--',
+
+    // состояние ввода
+    expr: '',
+    justEvaluated: false,
+    error: null,
+    resultValue: null,
+    fraction: false,
+
+    // что показать на дисплее
+    exprText: '',
+    displayText: '0',
+    resultClass: 'rmuted',
+    resultSize: RESULT_BASE,
+
+    // дробь «столбиком»
+    frac: false,
+    fracWhole: '',
+    fracNum: '',
+    fracDen: '',
+    fracWholeSize: 34,
+    fracSmall: 20,
+    fracBarW: 20,
+
+    // клавиша AC и чип смешанного числа
+    clearLabel: 'AC',
+    mixedIdle: true,
+    chipModeClass: '',
+    chipTxtClass: '',
+    chipMixedClass: 'chipidle',
+
+    // история
+    historyOpen: false,
+    histRows: [],
+    histEmpty: true,
+
+    // служебное
+    hist: null,
+    hint: null,
+    hintExpr: null,
+    hintTimer: null,
+    clockTimer: null
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Жизненный цикл
+   * ------------------------------------------------------------------ */
+
+  onInit() {
+    this.hist = []
+    this.loadSettings()
+    this.updateClock()
+    var self = this
+    this.clockTimer = setInterval(function () {
+      self.updateClock()
+    }, 20000)
+    this.refresh()
+  },
+
+  onShow() {
+    this.updateClock()
+  },
+
+  onDestroy() {
+    if (this.clockTimer) {
+      clearInterval(this.clockTimer)
+      this.clockTimer = null
+    }
+    if (this.hintTimer) {
+      clearTimeout(this.hintTimer)
+      this.hintTimer = null
+    }
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Хранилище
+   * ------------------------------------------------------------------ */
+
+  loadSettings() {
+    var self = this
+
+    try {
+      storage.get({
+        key: MODE_KEY,
+        default: '0',
+        success: function (data) {
+          self.fraction = String(data) === '1'
+          self.buildHistRows()
+          self.refresh()
+        },
+        fail: function () {}
+      })
+
+      storage.get({
+        key: HISTORY_KEY,
+        default: '',
+        success: function (data) {
+          if (!data) return
+          try {
+            var list = JSON.parse(data)
+            if (Object.prototype.toString.call(list) === '[object Array]') {
+              self.hist = list.slice(0, MAX_HISTORY)
+            }
+          } catch (e) {
+            self.hist = []
+          }
+          self.buildHistRows()
+          self.refresh()
+        },
+        fail: function () {}
+      })
+    } catch (e) {
+      /* без хранилища просто живём без истории */
+    }
+  },
+
+  persistMode() {
+    try {
+      storage.set({ key: MODE_KEY, value: this.fraction ? '1' : '0' })
+    } catch (e) {}
+  },
+
+  persistHistory() {
+    try {
+      storage.set({ key: HISTORY_KEY, value: JSON.stringify(this.hist) })
+    } catch (e) {}
+  },
+
+  addHistory(expr, value) {
+    var last = this.hist[0]
+    if (last && last.expr === expr && last.value === value) return
+
+    this.hist.unshift({ expr: expr, value: value, at: Date.now() })
+    if (this.hist.length > MAX_HISTORY) this.hist.length = MAX_HISTORY
+
+    this.persistHistory()
+    this.buildHistRows()
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Мелочи
+   * ------------------------------------------------------------------ */
+
+  updateClock() {
+    var now = new Date()
+    var hh = now.getHours()
+    var mm = now.getMinutes()
+    this.clock = (hh < 10 ? '0' + hh : '' + hh) + ':' + (mm < 10 ? '0' + mm : '' + mm)
+  },
+
+  haptic(mode) {
+    try {
+      vibrator.vibrate({ mode: mode || 'short' })
+    } catch (e) {}
+  },
+
+  /** Подсказка вместо строки выражения — без системного тоста. */
+  toast(message) {
+    var self = this
+    this.hint = message
+    this.hintExpr = this.expr
+    this.exprText = message
+
+    if (this.hintTimer) clearTimeout(this.hintTimer)
+    this.hintTimer = setTimeout(function () {
+      self.hintTimer = null
+      self.hint = null
+      self.refresh()
+    }, 1400)
+  },
+
+  isOperator(ch) {
+    return ch === '+' || ch === '-' || ch === '×' || ch === '÷'
+  },
+
+  countOpen(expr) {
+    var n = 0
+    for (var i = 0; i < expr.length; i++) {
+      if (expr.charAt(i) === '(') n++
+      else if (expr.charAt(i) === ')') n--
+    }
+    return n
+  },
+
+  reset() {
+    this.expr = ''
+    this.justEvaluated = false
+    this.error = null
+    this.resultValue = null
+  },
+
+  /** Пробелы вокруг операторов, чтобы «1 1/2+1 1/3» не слипалось. */
+  prettyExpr(expr) {
+    var out = this.fraction ? expr.replace(/÷/g, '/') : expr
+    var spaced = ''
+
+    for (var i = 0; i < out.length; i++) {
+      var ch = out.charAt(i)
+      var prev = i > 0 ? out.charAt(i - 1) : ''
+
+      if (ch === '+' || ch === '×' || ch === '÷') {
+        spaced += ' ' + ch + ' '
+      } else if (ch === '-') {
+        var unary = i === 0 || prev === '(' || this.isOperator(prev)
+        spaced += unary ? ch : ' ' + ch + ' '
+      } else {
+        spaced += ch
+      }
+    }
+
+    return spaced
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Дроби
+   * ------------------------------------------------------------------ */
+
+  fractionInfo(value) {
+    if (!this.fraction || typeof value !== 'number' || !isFinite(value)) return null
+
+    var parts = MiCalc.fractionParts(value)
+    if (!parts || parts.den === 1) return null
+
+    var text = MiCalc.fractionText(value)
+    if (!text || text.length > 14) return null
+
+    return parts
+  },
+
+  valueText(value) {
+    return this.fractionInfo(value) ? MiCalc.fractionText(value) : MiCalc.format(value)
+  },
+
+  numberToInput(value) {
+    if (this.fraction) {
+      var text = MiCalc.fractionText(value)
+      if (text && text.length <= 14) return text
+    }
+    return MiCalc.toInput(value)
+  },
+
+  /** Ширина строки в пикселях при заданном размере шрифта (оценка). */
+  textWidth(text, size) {
+    var width = 0
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i)
+      if (ch === ' ') width += 0.28
+      else if (ch === '.' || ch === ',' || ch === '-' || ch === '+') width += 0.32
+      else if (ch === '/') width += 0.36
+      else width += 0.6
+    }
+    return width * size
+  },
+
+  fitText(text) {
+    var size = RESULT_BASE
+    while (size > RESULT_MIN && this.textWidth(text, size) > RESULT_WIDTH) {
+      size--
+    }
+    return size
+  },
+
+  /** Рисует дробь «столбиком»: целая часть, числитель, черта, знаменатель. */
+  paintFraction(parts) {
+    var whole = ''
+    if (parts.whole > 0) whole = (parts.sign < 0 ? '-' : '') + parts.whole
+    else if (parts.sign < 0) whole = '-'
+
+    var num = String(parts.num)
+    var den = String(parts.den)
+
+    var size = RESULT_BASE
+    while (size > RESULT_MIN) {
+      var wWhole = whole ? this.textWidth(whole, size * 0.92) + 4 : 0
+      var wStack = Math.max(this.textWidth(num, size * 0.58), this.textWidth(den, size * 0.58)) + 8
+      if (wWhole + wStack <= RESULT_WIDTH) break
+      size--
+    }
+
+    this.frac = true
+    this.fracWhole = whole
+    this.fracNum = num
+    this.fracDen = den
+    this.fracWholeSize = Math.round(size * 0.92)
+    this.fracSmall = Math.round(size * 0.58)
+    this.fracBarW = Math.max(
+      14,
+      Math.round(Math.max(this.textWidth(num, size * 0.58), this.textWidth(den, size * 0.58)))
+    )
+  },
+
+  toggleFractionMode() {
+    this.fraction = !this.fraction
+    this.persistMode()
+    this.buildHistRows()
+    this.refresh()
+    this.toast(this.fraction ? 'Дроби включены' : 'Десятичные дроби')
+    this.haptic('short')
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Ввод
+   * ------------------------------------------------------------------ */
+
+  inputDigit(digit) {
+    if (this.error) this.reset()
+    if (this.justEvaluated) this.reset()
+    if (this.expr.length >= MAX_EXPR) return
+
+    var expr = this.expr
+    if (expr.charAt(expr.length - 1) === ')') expr += '×'
+
+    // «0», «5+0» → «5», «5+7»
+    if (/(^|[+\-×÷(])0$/.test(expr)) expr = expr.slice(0, -1)
+
+    this.expr = expr + digit
+  },
+
+  inputDot() {
+    if (this.error) this.reset()
+    if (this.justEvaluated) this.reset()
+    if (this.expr.length >= MAX_EXPR) return
+
+    var expr = this.expr
+    var last = expr.charAt(expr.length - 1)
+
+    if (last === '.') return
+
+    if (!expr || this.isOperator(last) || last === '(') {
+      this.expr = expr + '0.'
+      return
+    }
+
+    if (last === ')') {
+      this.expr = expr + '×0.'
+      return
+    }
+
+    var tail = expr.match(/[0-9.]+$/)
+    if (tail && tail[0].indexOf('.') !== -1) return
+
+    this.expr = expr + '.'
+  },
+
+  inputOperator(op) {
+    if (this.error) this.reset()
+
+    if (this.justEvaluated) {
+      this.expr = this.numberToInput(this.resultValue)
+      this.justEvaluated = false
+      this.resultValue = null
+
+      if (!this.expr) {
+        this.reset()
+        if (op === '-') this.expr = '-'
+        return
+      }
+    }
+
+    var expr = this.expr
+    if (!expr) {
+      if (op === '-') this.expr = '-'
+      return
+    }
+
+    // «1 1» + деление → дробная черта: получается «1 1/2».
+    if (op === '÷' && /\d+ \d+$/.test(expr)) {
+      this.expr = expr + '/'
+      return
+    }
+
+    var last = expr.charAt(expr.length - 1)
+
+    if (last === '(') {
+      if (op === '-') this.expr = expr + '-'
+      return
+    }
+
+    if (last === '.') {
+      expr = expr.slice(0, -1)
+      last = expr.charAt(expr.length - 1)
+    }
+
+    if (this.isOperator(last)) {
+      var before = expr.charAt(expr.length - 2)
+
+      if (op === '-' && (this.isOperator(before) || before === '(' || before === '')) {
+        this.expr = expr + '-'
+      } else if (this.isOperator(before) || before === '(') {
+        this.expr = expr.slice(0, -2) + op
+      } else {
+        this.expr = expr.slice(0, -1) + op
+      }
+      return
+    }
+
+    this.expr = expr + op
+  },
+
+  inputPercent() {
+    if (this.error) this.reset()
+
+    if (this.justEvaluated) {
+      this.expr = this.numberToInput(this.resultValue)
+      this.justEvaluated = false
+      this.resultValue = null
+    }
+
+    var expr = this.expr
+    if (!expr) return
+
+    var last = expr.charAt(expr.length - 1)
+    if (this.isOperator(last) || last === '(' || last === '%' || last === '.') return
+
+    this.expr = expr + '%'
+  },
+
+  inputParen() {
+    if (this.error) this.reset()
+    if (this.justEvaluated) this.reset()
+    if (this.expr.length >= MAX_EXPR) return
+
+    var expr = this.expr
+    var last = expr.charAt(expr.length - 1)
+    var isValue = /[0-9)%]/.test(last)
+
+    if (isValue) {
+      this.expr = this.countOpen(expr) > 0 ? expr + ')' : expr + '×('
+    } else {
+      this.expr = expr + '('
+    }
+  },
+
+  /** Можно ли начать смешанное число: «1» → «1 », дальше «1/2». */
+  canInsertMixed() {
+    if (this.justEvaluated || this.error) return false
+
+    var expr = this.expr
+    if (!expr || /\s$/.test(expr)) return false
+
+    return /(^|[+\-×÷(])\d+$/.test(expr)
+  },
+
+  inputMixed() {
+    if (!this.canInsertMixed()) return
+    if (this.expr.length >= MAX_EXPR) return
+    this.expr += ' '
+  },
+
+  /**
+   * Клавиша «a/b»: после числителя ставит дробную черту.
+   * Смешанное число: «1» → «1 1/2» — сначала чип «1 1/2», потом «a/b».
+   */
+  inputFraction() {
+    if (this.error) this.reset()
+
+    if (this.justEvaluated) {
+      this.expr = this.numberToInput(this.resultValue)
+      this.justEvaluated = false
+      this.resultValue = null
+    }
+
+    if (this.expr.length >= MAX_EXPR) return
+
+    var expr = this.expr
+    var last = expr.charAt(expr.length - 1)
+
+    if (!expr || this.isOperator(last) || last === '(') {
+      this.toast('Сначала числитель')
+      return
+    }
+
+    if (last === ' ') {
+      this.toast('Введите числитель дроби')
+      return
+    }
+
+    if (last === '/') {
+      this.toast('Введите знаменатель')
+      return
+    }
+
+    if (last === '%' || last === ')') {
+      this.toast('Дробь ставится после числа')
+      return
+    }
+
+    if (!/[0-9]$/.test(last)) return
+
+    if (/\/\d*$/.test(expr)) {
+      this.toast('Дробь уже введена')
+      return
+    }
+
+    this.expr = expr + '/'
+  },
+
+  toggleSign() {
+    if (this.error) this.reset()
+
+    if (this.justEvaluated) {
+      this.expr = this.numberToInput(this.resultValue)
+      this.justEvaluated = false
+      this.resultValue = null
+    }
+
+    var expr = this.expr
+    if (!expr) {
+      this.expr = '-'
+      return
+    }
+
+    var last = expr.charAt(expr.length - 1)
+    if (last === '%') return
+
+    if (this.isOperator(last) || last === '(') {
+      this.expr = expr + '-'
+      return
+    }
+
+    // «1 1/2» — знак меняем у всего смешанного числа.
+    var mixed = expr.match(/(\d+ \d+\/\d+)$/)
+    if (mixed) {
+      var mixedStart = expr.length - mixed[0].length
+      var mixedBefore = mixedStart > 0 ? expr.charAt(mixedStart - 1) : ''
+
+      if (mixedBefore === '-') {
+        var beforeMixedMinus = mixedStart > 1 ? expr.charAt(mixedStart - 2) : ''
+        if (mixedStart === 1 || this.isOperator(beforeMixedMinus) || beforeMixedMinus === '(') {
+          this.expr = expr.slice(0, mixedStart - 1) + expr.slice(mixedStart)
+          return
+        }
+      }
+
+      if (mixedBefore === '' || this.isOperator(mixedBefore) || mixedBefore === '(') {
+        this.expr = expr.slice(0, mixedStart) + '-' + expr.slice(mixedStart)
+      } else {
+        this.expr = expr.slice(0, mixedStart) + '(-' + mixed[0] + ')'
+      }
+      return
+    }
+
+    // «3/4» — знак меняем у всей дроби, а не у знаменателя.
+    var frac = expr.match(/(\d+\/\d+)$/)
+    if (frac) {
+      var fracStart = expr.length - frac[0].length
+      var fracBefore = fracStart > 0 ? expr.charAt(fracStart - 1) : ''
+
+      if (fracBefore === '-') {
+        var beforeFracMinus = fracStart > 1 ? expr.charAt(fracStart - 2) : ''
+        if (fracStart === 1 || this.isOperator(beforeFracMinus) || beforeFracMinus === '(') {
+          this.expr = expr.slice(0, fracStart - 1) + expr.slice(fracStart)
+          return
+        }
+      }
+
+      if (fracBefore === '' || this.isOperator(fracBefore) || fracBefore === '(') {
+        this.expr = expr.slice(0, fracStart) + '-' + expr.slice(fracStart)
+      } else {
+        this.expr = expr.slice(0, fracStart) + '(-' + frac[0] + ')'
+      }
+      return
+    }
+
+    // «(-3)» ↔ «3»
+    var wrapped = expr.match(/\((-?)(\d*\.?\d+)\)$/)
+    if (wrapped) {
+      var base = expr.slice(0, expr.length - wrapped[0].length)
+      this.expr = base + (wrapped[1] === '-' ? wrapped[2] : '(-' + wrapped[2] + ')')
+      return
+    }
+
+    var num = expr.match(/(\d*\.?\d+)$/)
+    if (!num) return
+
+    var start = expr.length - num[0].length
+    var before = start > 0 ? expr.charAt(start - 1) : ''
+
+    if (before === '-') {
+      var beforeMinus = start > 1 ? expr.charAt(start - 2) : ''
+      if (start === 1 || this.isOperator(beforeMinus) || beforeMinus === '(') {
+        this.expr = expr.slice(0, start - 1) + expr.slice(start)
+        return
+      }
+    }
+
+    if (before === '' || this.isOperator(before) || before === '(') {
+      this.expr = expr.slice(0, start) + '-' + expr.slice(start)
+      return
+    }
+
+    this.expr = expr.slice(0, start) + '(-' + num[0] + ')'
+  },
+
+  backspace() {
+    this.error = null
+
+    if (this.justEvaluated) {
+      this.expr = this.numberToInput(this.resultValue)
+      this.justEvaluated = false
+      this.resultValue = null
+      if (!this.expr) return
+    }
+
+    if (!this.expr) return
+    this.expr = this.expr.slice(0, -1)
+  },
+
+  clearAll() {
+    this.reset()
+  },
+
+  evaluateNow() {
+    if (!this.expr) return
+
+    // Дописываем забытые закрывающие скобки, сохраняя исходную запись.
+    var closed = this.expr
+    var open = this.countOpen(closed)
+    for (var i = 0; i < open; i++) closed += ')'
+
+    var ev = MiCalc.evaluate(closed)
+
+    if (!ev.ok) {
+      this.error = ev.message
+      this.justEvaluated = false
+      this.refresh()
+      this.haptic('long')
+      return
+    }
+
+    var pretty = closed.replace(/^\s+|\s+$/g, '')
+
+    this.expr = pretty
+    this.resultValue = ev.value
+    this.justEvaluated = true
+    this.error = null
+
+    this.addHistory(pretty, ev.value)
+    this.refresh()
+    this.haptic('short')
+  },
+
+  useHistoryItem(index) {
+    var item = this.hist[index]
+    if (!item) return
+
+    this.expr = this.numberToInput(item.value)
+    this.justEvaluated = false
+    this.error = null
+    this.resultValue = null
+    this.refresh()
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Отрисовка
+   * ------------------------------------------------------------------ */
+
+  previewOf(expr) {
+    var cleaned = expr.replace(/[+\-×÷]+$/, '')
+    if (!cleaned) return null
+
+    var ev = MiCalc.evaluate(cleaned, { autoClose: true })
+    return ev.ok ? ev : null
+  },
+
+  lastNumber(expr) {
+    var all = expr.match(/\d*\.?\d+/g)
+    return all ? all[all.length - 1] : '0'
+  },
+
+  /** В шрифте браслета нет узкого пробела U+2009 — заменяем на неразрывный. */
+  screenText(text) {
+    return String(text).replace(/\u2009/g, '\u00a0')
+  },
+
+  refresh() {
+    // Подсказка живёт, пока выражение не изменилось: начали печатать — она уходит.
+    if (this.hint && this.hintExpr !== this.expr) {
+      this.hint = null
+      this.hintExpr = null
+      if (this.hintTimer) {
+        clearTimeout(this.hintTimer)
+        this.hintTimer = null
+      }
+    }
+
+    this.exprText = this.hint || this.prettyExpr(this.expr)
+    this.clearLabel = this.expr || this.justEvaluated ? 'C' : 'AC'
+    this.mixedIdle = !this.canInsertMixed()
+    this.chipModeClass = this.fraction ? 'chipon' : ''
+    this.chipTxtClass = this.fraction ? 'chiptxton' : ''
+    this.chipMixedClass = this.mixedIdle ? 'chipidle' : ''
+
+    var text
+    var muted = false
+    var value = null
+
+    if (this.error) {
+      text = this.error
+      muted = true
+    } else if (this.justEvaluated) {
+      value = this.resultValue
+      text = this.valueText(value)
+    } else if (!this.expr) {
+      text = '0'
+      muted = true
+    } else {
+      var preview = this.previewOf(this.expr)
+      if (preview) {
+        value = preview.value
+        text = this.valueText(value)
+      } else {
+        text = this.lastNumber(this.expr)
+      }
+      muted = true
+    }
+
+    this.displayText = this.screenText(text)
+    this.resultClass = this.error ? 'rerr' : muted ? 'rmuted' : ''
+
+    var parts = this.error ? null : this.fractionInfo(value)
+    if (parts) {
+      this.paintFraction(parts)
+    } else {
+      this.frac = false
+      this.resultSize = this.fitText(text)
+    }
+  },
+
+  buildHistRows() {
+    var rows = []
+    for (var i = 0; i < this.hist.length; i++) {
+      var item = this.hist[i]
+      var res = typeof item.value === 'number' ? this.valueText(item.value) : item.result
+      rows.push({
+        id: String(item.at || i) + '-' + i,
+        expr: this.prettyExpr(item.expr),
+        res: '= ' + this.screenText(res)
+      })
+    }
+    this.histRows = rows
+    this.histEmpty = rows.length === 0
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Кнопки
+   * ------------------------------------------------------------------ */
+
+  onDigit(value) {
+    this.haptic('short')
+    this.inputDigit(value)
+    this.refresh()
+  },
+
+  onDot() {
+    this.haptic('short')
+    this.inputDot()
+    this.refresh()
+  },
+
+  onOp(value) {
+    this.haptic('short')
+    this.inputOperator(value)
+    this.refresh()
+  },
+
+  onPercent() {
+    this.haptic('short')
+    this.inputPercent()
+    this.refresh()
+  },
+
+  onParen() {
+    this.haptic('short')
+    this.inputParen()
+    this.refresh()
+  },
+
+  onSign() {
+    this.haptic('short')
+    this.toggleSign()
+    this.refresh()
+  },
+
+  onBackspace() {
+    this.haptic('short')
+    this.backspace()
+    this.refresh()
+  },
+
+  onEquals() {
+    this.evaluateNow()
+  },
+
+  onFractionKey() {
+    this.haptic('short')
+    this.inputFraction()
+    this.refresh()
+  },
+
+  onMixedKey() {
+    if (!this.canInsertMixed()) {
+      this.haptic('short')
+      this.toast('Сначала целое число')
+      return
+    }
+    this.haptic('short')
+    this.inputMixed()
+    this.refresh()
+  },
+
+  onToggleFraction() {
+    this.toggleFractionMode()
+  },
+
+  /* --- C: сброс выражения. Историю очищает только кнопка в панели истории. --- */
+
+  onClearTap() {
+    this.haptic('short')
+    this.clearAll()
+    this.refresh()
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  История
+   * ------------------------------------------------------------------ */
+
+  onHistoryOpen() {
+    this.haptic('short')
+    this.buildHistRows()
+    this.historyOpen = true
+  },
+
+  onHistoryClose() {
+    this.historyOpen = false
+  },
+
+  onHistoryClear() {
+    this.hist = []
+    this.persistHistory()
+    this.buildHistRows()
+    this.haptic('short')
+    this.toast('История очищена')
+  },
+
+  onHistoryPick(index) {
+    this.haptic('short')
+    this.useHistoryItem(Number(index))
+    this.historyOpen = false
+  },
+
+  /* ------------------------------------------------------------------ *
+   *  Жесты
+   * ------------------------------------------------------------------ */
+
+  onSwipe(evt) {
+    if (!evt || !evt.direction) return
+
+    if (evt.direction === 'left') {
+      this.onHistoryOpen()
+      return
+    }
+
+    if (evt.direction === 'right') {
+      if (this.historyOpen) {
+        this.historyOpen = false
+        return
+      }
+      try {
+        app.terminate()
+      } catch (e) {
+        try {
+          router.back()
+        } catch (e2) {}
+      }
+    }
+  }
+}
+</script>
+
+<style>
+/* ------------------------------------------------------------------ *
+ *  Экран 192 × 490 (designWidth: 192 — 1px стилей = 1px экрана)
+ * ------------------------------------------------------------------ */
+
+.page {
+  width: 192px;
+  height: 490px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+/* --- шапка --- */
+
+.topbar {
+  width: 192px;
+  height: 22px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.clock {
+  font-size: 12px;
+  color: #8b8b97;
+  text-align: center;
+}
+
+/* Кнопки ниже часов: у самого верха экран сильно скруглён. */
+.toolbar {
+  width: 192px;
+  height: 34px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconbtn {
+  width: 42px;
+  height: 32px;
+  margin-left: 4px;
+  margin-right: 4px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 11px;
+  background-color: #17171b;
+}
+
+.iconglyph {
+  font-size: 22px;
+  color: #b9b9c4;
+}
+
+/* Часы нарисованы блоками: глифа ↺ в шрифте браслета нет. */
+.iclock {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+  border-style: solid;
+  border-color: #b9b9c4;
+  border-radius: 10px;
+}
+
+.iclh {
+  position: absolute;
+  left: 7px;
+  top: 5px;
+  width: 2px;
+  height: 6px;
+  border-radius: 1px;
+  background-color: #b9b9c4;
+}
+
+.iclm {
+  position: absolute;
+  left: 8px;
+  top: 9px;
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: #b9b9c4;
+}
+
+/* --- дисплей --- */
+
+.display {
+  width: 192px;
+  height: 74px;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+}
+
+.exprrow {
+  width: 192px;
+  height: 16px;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  padding-right: 14px;
+}
+
+.expr {
+  width: 164px;
+  font-size: 13px;
+  color: #777782;
+  text-align: right;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.resarea {
+  width: 192px;
+  height: 54px;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: flex-end;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.rnum {
+  color: #ffffff;
+  text-align: right;
+}
+
+.rmuted {
+  color: #c9c9d2;
+}
+
+.rerr {
+  color: #ff6b5e;
+}
+
+/* --- дробь «столбиком» --- */
+
+.frac {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.fwhole {
+  color: #ffffff;
+  margin-right: 4px;
+}
+
+.fstack {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.fsmall {
+  color: #ffffff;
+  text-align: center;
+}
+
+.fbar {
+  height: 2px;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  border-radius: 2px;
+  background-color: #ffffff;
+}
+
+/* --- чипы дробей --- */
+
+.chipbar {
+  width: 192px;
+  height: 24px;
+  flex-direction: row;
+  align-items: center;
+}
+
+.chip {
+  height: 22px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #2a2a31;
+  background-color: #141418;
+  margin-right: 4px;
+}
+
+.chipmode {
+  width: 68px;
+  margin-left: 14px;
+}
+
+.chipkey {
+  width: 42px;
+}
+
+.chipon {
+  background-color: #3a2110;
+  border-color: #7a4418;
+}
+
+.chipidle {
+  opacity: 0.42;
+}
+
+.chiptxt {
+  font-size: 11px;
+  color: #cbcbd4;
+}
+
+.chiptxton {
+  color: #ff9a52;
+}
+
+/* --- клавиатура --- */
+
+.keypad {
+  width: 192px;
+  height: 336px;
+  flex-direction: column;
+  padding-top: 2px;
+}
+
+.krow {
+  width: 192px;
+  height: 63px;
+  flex-direction: row;
+  justify-content: space-between;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.key {
+  width: 39px;
+  height: 60px;
+  margin-bottom: 3px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  border-radius: 14px;
+  background-color: #17171b;
+}
+
+.keyfn {
+  background-color: #26262c;
+}
+
+.keyop {
+  background-color: #241a13;
+}
+
+.keyeq {
+  background-color: #ff6a12;
+}
+
+.klbl {
+  font-size: 25px;
+  color: #ffffff;
+}
+
+.klblfn {
+  font-size: 18px;
+  color: #d3d3dc;
+}
+
+.klblop {
+  font-size: 27px;
+  color: #ff7a1a;
+}
+
+.klbleq {
+  font-size: 27px;
+  color: #1a0b00;
+  font-weight: bold;
+}
+
+/* --- история --- */
+
+.histpanel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 192px;
+  height: 490px;
+  flex-direction: column;
+  padding-top: 24px;
+  background-color: #09090c;
+}
+
+.hbar {
+  width: 192px;
+  height: 36px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 12px;
+  padding-right: 10px;
+}
+
+.htitle {
+  width: 88px;
+  font-size: 12px;
+  font-weight: bold;
+  color: #d7d7e0;
+}
+
+.hclear {
+  width: 64px;
+  font-size: 11px;
+  color: #ff8a3d;
+  text-align: right;
+}
+
+.hclose {
+  width: 18px;
+  font-size: 14px;
+  color: #9a9aa6;
+  text-align: right;
+}
+
+.hscroll {
+  width: 192px;
+  height: 430px;
+  flex-direction: column;
+}
+
+.hlist {
+  width: 192px;
+  flex-direction: column;
+  padding-bottom: 30px;
+}
+
+.hrow {
+  width: 172px;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 6px;
+  margin-left: 10px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  background-color: #15151a;
+}
+
+.hexpr {
+  width: 160px;
+  font-size: 12px;
+  color: #74747f;
+  text-align: right;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.hres {
+  font-size: 15px;
+  color: #f2f2f7;
+  text-align: right;
+}
+
+.hempty {
+  position: absolute;
+  left: 0;
+  top: 210px;
+  width: 192px;
+  font-size: 11px;
+  color: #5f5f6a;
+  text-align: center;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+</style>

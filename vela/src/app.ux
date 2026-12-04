@@ -1,0 +1,11 @@
+<script>
+export default {
+  onCreate() {
+    console.log('Mi Calc: приложение запущено')
+  },
+
+  onDestroy() {
+    console.log('Mi Calc: приложение остановлено')
+  }
+}
+</script>

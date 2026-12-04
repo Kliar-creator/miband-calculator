@@ -1,0 +1,761 @@
+/*!
+ * Mi Calc — оформление в духе Xiaomi Smart Band 9 (192 × 490).
+ */
+
+:root {
+  --scale: 1;
+  --accent: #ff7a1a;
+  --accent-hot: #ff5a00;
+  --ink: #ffffff;
+  --ink-dim: #b9b9c2;
+  --ink-mute: #7d7d88;
+  --key: #17171b;
+  --key-fn: #26262c;
+  --key-op: #241a13;
+  --radius-key: 16px;
+  --screen-w: 192px;
+  --screen-h: 490px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px;
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(255, 106, 0, 0.13), transparent 65%),
+    radial-gradient(700px 500px at 15% 110%, rgba(90, 90, 255, 0.08), transparent 60%),
+    #060608;
+  color: var(--ink);
+  font-family: "MiSans", "Inter", "SF Pro Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Корпус браслета
+ * ------------------------------------------------------------------ */
+
+.device-wrap {
+  width: calc(212px * var(--scale));
+  height: calc(510px * var(--scale));
+  position: relative;
+  flex: none;
+}
+
+.device {
+  width: 212px;
+  height: 510px;
+  padding: 10px;
+  border-radius: 40px;
+  transform: scale(var(--scale));
+  transform-origin: top left;
+  background:
+    linear-gradient(155deg, #34343a 0%, #131317 32%, #1d1d22 62%, #0b0b0e 100%);
+  box-shadow:
+    0 42px 80px -28px rgba(0, 0, 0, 0.95),
+    0 10px 26px -12px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* мягкий блик по корпусу */
+.device::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 39px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.1), transparent 28%, transparent 72%, rgba(255, 255, 255, 0.05));
+  pointer-events: none;
+}
+
+.screen {
+  position: relative;
+  width: var(--screen-w);
+  height: var(--screen-h);
+  border-radius: 28px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(120% 55% at 50% 0%, #17171d 0%, #0a0a0d 42%, #000 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 0 22px rgba(0, 0, 0, 0.9);
+  isolation: isolate;
+}
+
+/* стеклянный отблеск */
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 18%, transparent 40%);
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Статус-бар
+ * ------------------------------------------------------------------ */
+
+.statusbar {
+  height: 20px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 13px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusbar__battery {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.battery {
+  position: relative;
+  width: 15px;
+  height: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 2.5px;
+  padding: 1px;
+}
+
+.battery::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 2px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 0 1px 1px 0;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.battery__fill {
+  display: block;
+  height: 100%;
+  width: 76%;
+  border-radius: 1.5px;
+  background: #9fe870;
+  transition: width 0.3s ease;
+}
+
+.battery__label {
+  font-size: 8px;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Шапка приложения
+ * ------------------------------------------------------------------ */
+
+.appbar {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 13px;
+}
+
+.appbar__title {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f6f7a;
+}
+
+.appbar__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.iconbtn {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9a9aa6;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+}
+
+.iconbtn svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.iconbtn:active,
+.iconbtn.is-pressed {
+  background: #232329;
+  color: #fff;
+  transform: scale(0.92);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Дисплей
+ * ------------------------------------------------------------------ */
+
+.display {
+  height: 88px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0 13px 9px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.display__expr {
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #6e6e79;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.display__result {
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: 38px;
+  line-height: 1.06;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.display__result.is-muted {
+  color: #c9c9d2;
+}
+
+.display__result.is-error {
+  color: #ff6b5e;
+}
+
+.result-visual {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-visual.is-fraction {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  line-height: 1;
+}
+
+/* Столбик: числитель над знаменателем. */
+.frac {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.frac__sign,
+.frac__whole {
+  flex: none;
+  font-size: 0.92em;
+  line-height: 1;
+}
+
+.frac__sign {
+  margin-right: 1px;
+}
+
+.frac__whole {
+  margin-right: 4px;
+}
+
+.frac__stack {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 1.15em;
+  line-height: 1;
+  text-align: center;
+}
+
+.frac__num,
+.frac__den {
+  font-size: 0.58em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.frac__bar {
+  display: block;
+  height: 2px;
+  margin: 1.5px 0;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Переключатели дробей
+ * ------------------------------------------------------------------ */
+
+.fractionbar {
+  flex: none;
+  height: 27px;
+  display: flex;
+  gap: 5px;
+  padding: 0 9px 5px;
+}
+
+.fchip {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #8d8d99;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+}
+
+.fchip--toggle {
+  flex-grow: 1.32;
+}
+
+.fchip--key {
+  background: rgba(255, 255, 255, 0.055);
+  color: #cbcbd4;
+}
+
+.fchip--key .fchip__label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fchip__icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.fchip:active {
+  transform: scale(0.97);
+}
+
+.fchip.is-active {
+  background: rgba(255, 122, 26, 0.16);
+  border-color: rgba(255, 122, 26, 0.42);
+  color: #ff9a52;
+}
+
+.fchip.is-idle {
+  opacity: 0.42;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Клавиатура
+ * ------------------------------------------------------------------ */
+
+.keypad {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 6px;
+  padding: 2px 9px 11px;
+}
+
+.key {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: var(--radius-key);
+  background: var(--key);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: background 0.14s ease, transform 0.08s ease, filter 0.14s ease;
+}
+
+.key:active,
+.key.is-pressed {
+  transform: scale(0.945);
+  filter: brightness(1.35);
+}
+
+.key--fn {
+  background: var(--key-fn);
+  color: #d3d3dc;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.key--op {
+  background: var(--key-op);
+  color: var(--accent);
+  font-size: 23px;
+  font-weight: 400;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 140, 60, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.key--equals {
+  background: linear-gradient(180deg, #ff8c3a 0%, var(--accent-hot) 100%);
+  color: #1a0b00;
+  font-size: 23px;
+  font-weight: 600;
+  box-shadow:
+    0 6px 16px -6px rgba(255, 96, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.key--equals:active,
+.key--equals.is-pressed {
+  filter: brightness(1.12);
+}
+
+/* ------------------------------------------------------------------ *
+ *  История
+ * ------------------------------------------------------------------ */
+
+.history {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 9, 12, 0.94);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  border-radius: inherit;
+  transform: translateY(101%);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.history.is-open {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.history__bar {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 0 13px;
+}
+
+.history__title {
+  flex: 1;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d7d7e0;
+}
+
+.history__clear {
+  border: 0;
+  background: transparent;
+  color: #ff8a3d;
+  font-family: inherit;
+  font-size: 9.5px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.history__clear:active {
+  background: rgba(255, 122, 26, 0.14);
+}
+
+.history__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  scrollbar-width: none;
+}
+
+.history__list::-webkit-scrollbar {
+  display: none;
+}
+
+.hist {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: #15151a;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.hist:active {
+  background: #22222a;
+  transform: scale(0.98);
+}
+
+.hist__expr {
+  max-width: 100%;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: #74747f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist__res {
+  font-size: 13px;
+  line-height: 1.2;
+  color: #f2f2f7;
+  font-variant-numeric: tabular-nums;
+}
+
+.history__empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: #5f5f6a;
+  text-align: center;
+  padding: 0 20px;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Тост
+ * ------------------------------------------------------------------ */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 50;
+  max-width: 170px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Подпись и кнопки под браслетом
+ * ------------------------------------------------------------------ */
+
+.hint {
+  text-align: center;
+  line-height: 1.4;
+  color: #6a6a75;
+  font-size: 12px;
+  max-width: 340px;
+}
+
+.hint b {
+  color: #a9a9b5;
+  font-weight: 600;
+}
+
+.hint__sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #4f4f59;
+}
+
+.hint__actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.chip {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #b6b6c2;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Доступность и мелочи
+ * ------------------------------------------------------------------ */
+
+[hidden] {
+  display: none !important;
+}
+
+button:focus-visible {
+  outline: 2px solid rgba(255, 122, 26, 0.85);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .key:hover {
+    background: #1e1e24;
+  }
+
+  .key--fn:hover {
+    background: #2e2e35;
+  }
+
+  .key--op:hover {
+    background: #2e221a;
+  }
+
+  .key--equals:hover {
+    background: linear-gradient(180deg, #ff9a52 0%, #ff6a12 100%);
+  }
+
+  .iconbtn:hover {
+    background: #1f1f25;
+    color: #fff;
+  }
+}
+
+@media (max-height: 560px) {
+  body {
+    gap: 8px;
+    padding: 4px;
+  }
+
+  .hint__sub {
+    display: none;
+  }
+
+  .hint__actions {
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
